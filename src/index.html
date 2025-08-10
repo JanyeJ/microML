@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MicroML</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.8.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🤖 MicroML</h1>
+      <p>Tiny ML in Browser</p>
+      <div class="header-controls">
+        <button id="settingsBtn" class="btn-icon" title="Model Settings">⚙️</button>
+        <select id="themeSelector" class="theme-selector" title="Theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="neon">Neon</option>
+          <option value="pastel">Pastel</option>
+        </select>
+        <label class="darkmode-toggle">
+          <input type="checkbox" id="darkModeToggle">
+          <span class="toggle-slider"></span>
+          🌙
+        </label>
+      </div>
+    </header>
+    
+    <div class="main-layout">
+      <!-- Left Panel: Controls -->
+      <div class="control-panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="train">Train</button>
+          <button class="tab-btn" data-tab="predict">Predict</button>
+          <button class="tab-btn" data-tab="manage">Manage</button>
+        </div>
+        
+        <!-- Train Tab -->
+        <div class="tab-content active" id="train-tab">
+          <div class="tab-section">
+            <h3>Quick Start</h3>
+            <button id="trainBtn" class="btn primary full-width">Train Sample Model</button>
+          </div>
+          
+          <div class="tab-section">
+            <h3>Custom Data</h3>
+            <textarea id="dataInput" rows="4" placeholder="Enter x,y pairs:&#10;1,2&#10;2,4&#10;3,6"></textarea>
+            <button id="trainCustomBtn" class="btn primary full-width">Train Custom Data</button>
+          </div>
+        </div>
+        
+        <!-- Predict Tab -->
+        <div class="tab-content" id="predict-tab">
+          <div class="tab-section">
+            <h3>Quick Predict</h3>
+            <button id="predictBtn" class="btn secondary full-width">Predict (x=5)</button>
+          </div>
+          
+          <div class="tab-section">
+            <h3>Custom Predict</h3>
+            <div class="input-group">
+              <input type="number" id="customInput" placeholder="Enter x value" step="0.1">
+              <button id="customPredictBtn" class="btn secondary">Go</button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Manage Tab -->
+        <div class="tab-content" id="manage-tab">
+          <div class="tab-section">
+            <h3>Model Storage</h3>
+            <button id="saveBtn" class="btn success full-width">💾 Save Model</button>
+            <button id="loadBtn" class="btn info full-width">📂 Load Model</button>
+          </div>
+        </div>
+        
+        <!-- Output Section (always visible) -->
+        <div class="output-section">
+          <h3>Status</h3>
+          <div id="output" class="output-box">Ready to train!</div>
+          <div class="live-prediction">
+            <h4>Live Prediction</h4>
+            <div class="prediction-input">
+              <input type="number" id="liveInput" placeholder="Enter x" step="0.1">
+              <div id="liveResult" class="prediction-result">-</div>
+            </div>
+          </div>
+          <div class="learned-equation">
+            <h4>Learned Equation</h4>
+            <div id="equationDisplay" class="equation-box">Train a model to see the equation</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Right Panel: Visualization -->
+      <div class="chart-panel">
+        <h3>Training Progress</h3>
+        <div class="chart-container">
+          <canvas id="lossChart"></canvas>
+        </div>
+        <h3>Training Accuracy (R²)</h3>
+        <div class="chart-container">
+          <canvas id="accuracyChart" width="400" height="200"></canvas>
+        </div>
+        <h3>Prediction vs Actual</h3>
+        <div class="chart-container">
+          <canvas id="predictionChart" width="600" height="400"></canvas>
+        </div>
+        <h3>Model Comparison</h3>
+        <div class="comparison-controls">
+          <label><input type="checkbox" id="compareMode"> Compare Two Models</label>
+          <button id="injectNoiseBtn" class="btn info">Inject Noise</button>
+          <label for="dataSplit">Train/Test Split: <span id="splitValue">80/20</span></label>
+          <input type="range" id="dataSplit" min="0.5" max="0.95" value="0.8" step="0.01">
+        </div>
+        <div class="export-controls">
+          <button id="exportPNG" class="btn">Export Chart as PNG</button>
+          <button id="exportModel" class="btn">Export Model</button>
+        </div>
+        <div class="progress-bar-container">
+          <div id="progressBar" class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        </div>
+        <h3>Live Weights</h3>
+        <div class="chart-container small">
+          <canvas id="weightsChart" width="300" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ Model Settings</h3>
+        <button class="close-btn" id="closeSettings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-grid">
+          <div class="setting-group">
+            <label for="modelType">Model Type:</label>
+            <select id="modelType" class="setting-input">
+              <option value="linear">Linear Regression</option>
+              <option value="poly">Polynomial Regression</option>
+              <option value="nn" selected>Neural Network</option>
+            </select>
+          </div>
+          
+          <div class="setting-group">
+            <label for="epochs">Epochs: <span id="epochsValue" class="value-display">200</span></label>
+            <input type="range" id="epochs" min="10" max="1000" value="200" step="10" class="setting-slider">
+          </div>
+          
+          <div class="setting-group">
+            <label for="learningRate">Learning Rate: <span id="lrValue" class="value-display">0.01</span></label>
+            <input type="range" id="learningRate" min="0.001" max="0.2" value="0.01" step="0.001" class="setting-slider">
+          </div>
+          
+          <div class="setting-group">
+            <label for="hiddenNeurons">Hidden Neurons: <span id="neuronsValue" class="value-display">10</span></label>
+            <input type="range" id="hiddenNeurons" min="1" max="50" value="10" step="1" class="setting-slider">
+          </div>
+          
+          <div class="setting-group">
+            <label for="activation">Activation:</label>
+            <select id="activation" class="setting-input">
+              <option value="relu" selected>ReLU</option>
+              <option value="sigmoid">Sigmoid</option>
+              <option value="tanh">Tanh</option>
+              <option value="linear">Linear</option>
+            </select>
+          </div>
+          
+          <div class="setting-group">
+            <label for="validationSplit">Validation Split: <span id="valSplitValue" class="value-display">0.2</span></label>
+            <input type="range" id="validationSplit" min="0" max="0.5" value="0.2" step="0.05" class="setting-slider">
+          </div>
+        </div>
+        
+        <div class="modal-actions">
+          <button id="resetSettings" class="btn secondary">Reset to Defaults</button>
+          <button id="applySettings" class="btn primary">Apply Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
